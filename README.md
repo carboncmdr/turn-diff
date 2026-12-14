@@ -119,4 +119,4 @@ Prefer `git stash create` over patching the index: it captures staged *and* unst
 
 ## License
 
-Copyright (c) 2026 xhqing and contributors. Released under the [MIT License](LICENSE.md).
+Copyright (c) 2026 carboncmdr and contributors. Released under the [MIT License](LICENSE.md).
