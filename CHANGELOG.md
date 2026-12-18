@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 变更（AGENTS.md 角色口径改为四级 agentLeader / projLeader / agentWorker / projWorker，2026-12-18）
+
+- **为什么改**：用户 2026-12-18 重定义全团队会话角色——`subLeader` 更名 `projLeader`，`Worker` 按所属项目拆成 `agentWorker` / `projWorker`，子项目会话改用 `<项目名>-projLeader` / `<项目名>-projWorker` 命名、不用负责人名字；本仓 2026-11-25 的三级口径已过期。
+- **改了什么**：`AGENTS.md`「你的角色」节把本项目主工作区 main 的角色改为 projLeader、非 main 分支 worktree 改为 projWorker（并补上「不合并 PR、不发版」的边界），规则索引表术语同步为「agentLeader / projLeader / agentWorker / projWorker 分工」。
+- **回归检查**：只改角色表述，项目硬约束、验证要求、测试只读约定一字未动；版本号不动（文档类改动，不触发 bump / 发版）。
+
 ### 变更（AGENTS.md 角色口径更新为三级 agentLeader / subLeader / Worker，2026-11-25）
 
 - **为什么改**：用户 2026-11-25 把全团队 Leader / Worker 重定义为三级角色（agentLeader = Agent 项目主工作区 main、subLeader = 子项目主工作区 main、Worker = 任何项目的非 main 分支 worktree）。原 `AGENTS.md` 写的是「本项目（或其 worktree）= Worker、建删 worktree 是 Atlas（Leader）的活」，把子项目主工作区 main 也说成了 Worker，与全局规则冲突。
