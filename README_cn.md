@@ -42,8 +42,8 @@
 /turn-diff file         这一轮所有文件的正文
 /turn-diff file 2       只看列表里的第 2 个文件
 /turn-diff file src/    只看路径匹配这个片段 / 通配的文件
-/turn-diff view 2       在 cmux 的 diff 面板打开这个文件（行级红绿，可开词级高亮）
-/turn-diff render 2     把这个文件的「改后」片段交给 cmux 的 markdown 面板（公式排版）
+/turn-diff view 2       把这个文件的 diff 以彩色文本贴进会话
+/turn-diff render 2     贴这个文件「改后」一侧的纯文本片段
 /turn-diff 2            再往前一轮
 /turn-diff 2 file 3     那一轮里的第 3 个文件
 /turn-diff on|off       每轮结束是否自动贴（默认关）
@@ -59,8 +59,8 @@ turn-diff file 2            只看第 2 个文件
 turn-diff file '*.ts'       只看路径匹配的文件
 turn-diff 2                 看再往前一轮（1 = 最近一轮）
 turn-diff 2 file 3          那一轮里的第 3 个文件
-turn-diff view 2            在 cmux 的 diff 面板打开第 2 个文件
-turn-diff render 2          把第 2 个文件的「改后」片段交给 cmux 的 markdown 面板渲染
+turn-diff view 2            把第 2 个文件的 diff 以彩色文本打印出来
+turn-diff render 2          打印第 2 个文件「改后」一侧的纯文本片段
 turn-diff --repo ~/x        指定仓库
 turn-diff --all             每个有轮次报告的仓库各一行摘要
 turn-diff --json            机器可读输出
@@ -69,20 +69,14 @@ turn-diff --color always    强制上色（另有 auto / never）
 
 `turn-diff` 只读扩展落盘的状态，不启动 pi、不触发任何轮次。
 
-## cmux 面板（可选，需要 cmux）
+## view 与 render
 
-两个面板管两件事，按你要回答的问题选：
+两者都只在会话（或终端）里以文本呈现——不开面板、不依赖其它程序：
 
-| 命令 | 面板 | 看什么 | 公式 |
-|---|---|---|---|
-| `turn-diff view 2` | cmux 的 diff 视图 | 该文件的 patch，行级红绿；在那个面板的选项菜单里打开 **word diffs** 还能词级高亮 | 原样 `$...$` |
-| `turn-diff render 2` | cmux 的 markdown 视图 | 只给改动行：删除行红色、被删的字加中划线；新增行绿色、新增的字加下划线；未变动的行不显示 | 由 KaTeX 排版 |
+- `turn-diff view 2` 用与 `file` 同一套配色打印第 2 个文件的 patch：新增行绿底、删除行红底、行内改动片段用更亮的底色。
+- `turn-diff render 2` 只打印**改后一侧**的纯文本：上下文行 + 新增行，去掉 diff 头与删除行。想读某个文件改后的内容（比如 Markdown 一段话）又不想被 diff 噪声干扰时用它——公式保持 `$...$` 源码。
 
-Markdown 文章的 diff 里 `$...$` 是源码。想把「改动的那部分」当成排版后的文字来读，用 `render`：
-
-`render` 只呈现改动行：删除行用红底（`hljs-deletion`）并把被删的字加 `<del>` 中划线；新增行用绿底（`hljs-addition`）并把新增的字加 `<u>` 下划线。颜色借的是那个面板自带的 diff CSS（sanitizer 允许 class、不允许行内 `style`）。面板用 `cmux open --focus true` 打开，也就是**当前 pane 里的一个标签页**（不是 split），并直接把焦点切过去，敲完就能看。未变动的行不显示，也不再放源码围栏——要看源码请用 `file`。如果原文本身就有 `~~` 或 `<u>`，文档开头会明确提示，并把原文标记按字面显示，避免和本次改动的划线混淆。cmux 自带 KaTeX，所以渲染那段的公式是真的排版出来的。
-
-边界：这是**片段**不是整篇——跨 hunk 的 Markdown 结构（被切开的表格、断掉的段落）可能排版怪异，相对图片路径多半也解析不了。另外这个子命令需要 cmux；其余功能仍然是纯 git。
+边界：`render` 是**片段**不是整篇——hunk 之外未变动的上下文不包含在内，跨 hunk 的 Markdown 结构读起来可能不连贯。要看完整 diff 用 `file`。
 
 ## 颜色
 

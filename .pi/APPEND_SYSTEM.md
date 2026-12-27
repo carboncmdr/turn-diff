@@ -7,6 +7,7 @@
 一个 **pi 扩展 + 一个命令行工具**，只回答一个问题：「这一轮 AI 改了什么」。扩展在每轮开始时记 git 基线（`git stash create`），轮次结束时算增量并把统计 + unified diff 落盘；会话里用 `/turn-diff`、终端里用 `turn-diff` 读同一份状态。
 
 - **范围纪律**：只做「本轮 diff」。不画面板、不调外部程序、**不提供和 HEAD / 分支对比的口径**——要看全部未提交改动就用 `git diff`，扩展和 CLI 都不管这件事。
+- **`view` / `render` 只贴文本**：`view <n>` 把该文件的 patch 以彩色文本（`renderPatch` 同一套着色）贴进会话 / 打印到终端；`render <n>` 把该文件「改后」一侧的纯文本片段（上下文 + 新增行，去掉 diff 头与删除行）贴进会话 / 打印到终端。两者都不调外部程序、不开任何面板。
 - **用词统一**：会话里与命令行用同一套词——不带参数给摘要，`file` 给正文，`file 2` 看某个文件，`list` 列编号，数字看更早的轮次（`turn-diff 2 file 3`）。
 - **文件**：`turn-diff.ts`（扩展本体）、`scripts/turn-diff`（命令行）、`install.sh`（部署两者）。
 - **颜色**：新增行绿底、删除行红底，行内改动片段用更亮的底色；CLI 默认只在 TTY 上色。
@@ -21,17 +22,15 @@
 
 ## 硬约束
 
-- **面板能力只经由 cmux CLI**：`view` → `cmux diff <临时 patch>`，`render` → `cmux open` / `cmux markdown open`。不自己实现 diff 渲染、不写系统级窗口操作；找不到 cmux 时明确报错，不影响其它子命令。
-- **`view` / `render` 切换焦点是刻意的**（`--focus true`）：用户敲这个命令就是为了马上看到结果。除此之外不要额外加抢焦点动作（打开面板时保持同一套调用方式）。
 - **范围只做「本轮 diff」**：不提供和 HEAD / 分支对比的口径——要看全部未提交改动就用 `git diff`。
-- 单文件实现、零外部依赖（只用 pi 扩展 API + 可选的 `cmux` CLI）。要加依赖先在汇报里说明理由。
+- 单文件实现、零外部依赖（只用 pi 扩展 API）。要加依赖先在汇报里说明理由。
 - 版本号以 `VERSION` 为权威，与 `CHANGELOG.md` / README 徽章一致；不在功能分支 bump。
 - 改动记 `CHANGELOG.md`，待办记 `TODO.md`；临时产物放 `tmp/`。
 
 ## 验证
 
-- 改完实测：`/turn-diff view 1` 与 `/turn-diff render 1` 能打开对应面板、内容与改动一致；`/turn-diff` 不带参数给摘要。
-- 机器上没装 cmux 时，`view` / `render` 给出明确提示而不是报错崩溃（改这块之前先临时改名 `/Applications/cmux*.app` 复核，或直接看代码分支）。
+- 改完实测：`/turn-diff view 1` 贴出彩色 patch、`/turn-diff render 1` 贴出改后一侧纯文本、内容与改动一致；`/turn-diff` 不带参数给摘要。
+- 无改动的文件跑 `render` 给明确提示而不是空输出。
 - 验证「本轮无改动」时给的是明确提示而不是空输出。
 
 ## 测试文件对 Worker 只读（2026-11-13 立）
