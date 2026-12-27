@@ -42,8 +42,8 @@ The script deploys two things:
 /turn-diff file         the unified diff of the whole turn
 /turn-diff file 2       only file #2 from the listing
 /turn-diff file src/    only files whose path matches a fragment or glob
-/turn-diff view 2       open file #2 in cmux's diff panel (line colours, optional word diffs)
-/turn-diff render 2     render the after-side of file #2 in cmux's markdown panel (math typeset)
+/turn-diff view 2       print file #2's diff in colour in the session
+/turn-diff render 2     print the after-side of file #2 as plain text
 /turn-diff 2            the turn before last
 /turn-diff 2 file 3     file #3 of that turn
 /turn-diff on|off       paste automatically at the end of every turn (default: off)
@@ -59,8 +59,8 @@ turn-diff file 2            only file #2 from the listing
 turn-diff file '*.ts'       only matching paths
 turn-diff 2                 one turn further back (1 = the latest)
 turn-diff 2 file 3          file #3 of that turn
-turn-diff view 2            open file #2 in cmux's diff panel
-turn-diff render 2          render the after-side of file #2 in cmux's markdown panel
+turn-diff view 2            print file #2's diff in colour
+turn-diff render 2          print the after-side of file #2 as plain text
 turn-diff --repo ~/x        same for another repo
 turn-diff --all             one line per repo that has a turn report
 turn-diff --json            machine-readable output
@@ -69,20 +69,14 @@ turn-diff --color always    force colors (auto / never for the other modes)
 
 `turn-diff` only reads the state the extension persisted, so it never starts a pi session and never touches a turn.
 
-## cmux panels (optional, need cmux)
+## view and render
 
-Two panels, two jobs — pick the one that answers your question:
+Both stay inside the session (or terminal) as text — no panels, no other app needed:
 
-| Command | Panel | Shows | Math |
-|---|---|---|---|
-| `turn-diff view 2` | cmux diff viewer | the file's patch with line colours; enable **word diffs** in that panel's options menu for word-level highlights | raw `$...$` |
-| `turn-diff render 2` | cmux markdown viewer | only the changed lines: removals in red with the removed words struck through, additions in green with the added words underlined; unchanged lines are left out | typeset by KaTeX |
+- `turn-diff view 2` prints file #2's patch with the same palette as `file`: added lines on a green background, removed lines on a red background, changed tokens in a brighter shade.
+- `turn-diff render 2` prints only the **after-side** as plain text: context and added lines, with diff headers and removed lines dropped. Use it when you want to read the changed part of a file (e.g. a Markdown passage) without the diff noise — formulas stay as raw `$...$` source.
 
-A diff of a Markdown article shows raw `$...$`; when you want to *read* the changed part with the math typeset, use `render`:
-
-`render` shows only the lines that changed: a removed line is drawn with the diff viewer's red palette and the words that were removed are struck through; an added line uses the green palette and the added words are underlined. Colours come from the panel's own `.hljs-deletion` / `.hljs-addition` classes (the sanitizer allows class names, not inline `style`). The panel opens with `cmux open --focus true`, i.e. as a **tab in the focused pane** rather than a new split, and gets the focus right away so you can read it immediately. Unchanged lines are dropped, and there is no source view — use `file` for that. If the content itself already contains `~~` or `<u>`, the document says so up front and prints those marks literally so they cannot be confused with this turn's marks. cmux bundles KaTeX, so formulas in the rendered part are really typeset.
-
-Caveats: this is a fragment, not the whole file — Markdown structures that start outside the hunk (a table split by the hunk, a paragraph cut in half) may render oddly, and relative image paths probably will not resolve. It also means this one subcommand needs cmux; everything else stays pure git.
+Caveat: `render` is a fragment, not the whole file — unchanged context outside the hunks is left out, so Markdown structures split by the hunk may read oddly. Use `file` for the full diff.
 
 ## Colors
 

@@ -11,8 +11,8 @@
   turn-diff file              打印这一轮所有文件的正文
   turn-diff file 2            只看第 2 个文件（编号来自 list / 摘要）
   turn-diff file 'src/**'     只看路径匹配的文件（子串或通配）
-  turn-diff view 2            在 cmux 的 diff 面板打开第 2 个文件（行级红绿，可开词级高亮）
-  turn-diff render 2          把第 2 个文件的「改后」片段交给 cmux 的 markdown 面板（公式排版）
+  turn-diff view 2            把第 2 个文件的 diff 以彩色文本打印出来
+  turn-diff render 2          打印第 2 个文件「改后」一侧的纯文本片段
   turn-diff 2                 看再往前一轮
   turn-diff 2 file 3          第 2 轮里的第 3 个文件
   turn-diff --all             每个有轮次报告的仓库各一行摘要
@@ -32,8 +32,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -167,178 +165,30 @@ def match_path(candidate: str, pattern: str) -> bool:
     return pattern in lowered or fnmatch.fnmatch(lowered, pattern)
 
 
-# ===== 交给 cmux 渲染（可选） =====
-
-CMUX_META = (
-    "diff --git ",
-    "index ",
-    "--- ",
-    "+++ ",
-    "@@",
-    "new file mode",
-    "deleted file mode",
-    "old mode",
-    "new mode",
-    "similarity index",
-    "rename from",
-    "rename to",
-)
+# ===== 改后一侧的纯文本片段 =====
 
 
-def find_cmux_cli():
-    """找 /Applications 或 ~/Applications 下 cmux*.app 里的命令行；找不到返回 None。"""
-    homes = [Path("/Applications"), Path.home() / "Applications"]
-    found = []
-    for home in homes:
-        try:
-            for entry in home.iterdir():
-                if not entry.name.lower().startswith("cmux") or not entry.name.endswith(".app"):
-                    continue
-                cli = entry / "Contents/Resources/bin/cmux"
-                if cli.exists():
-                    found.append(cli)
-        except OSError:
-            continue
-    if not found:
-        return None
-    found.sort(key=lambda item: 0 if "STAGING" in str(item) else 1)
-    return found[0]
-
-
-def escape_html(text: str) -> str:
-    # ~ 也要转义：否则原文里的 ~~删除线~~ 会被 markdown 当成真删除线，和本次改动混淆
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("~", "&#126;")
-
-
-def has_own_marks(text: str) -> bool:
-    return bool(re.search(r"~~|<\/?u>|<\/?ins>|<\/?del>|<\/?s>", text))
-
-
-def build_render_document(chunk_text: str) -> str:
-    """只呈现红的删除行 / 绿的新增行：整行套 hljs-deletion/addition，词级改动加 del/u。"""
-    lines = chunk_text.split("\n")
+def build_rendered_text(chunk_text: str) -> str:
+    """把某个文件的 patch 整理成「改后」一侧：上下文 + 新增行，去掉 diff 头与删除行。"""
     out: list[str] = []
-    ambiguous = False
-
-    def wrap(kind: str, segments: list[tuple[str, bool]], mark: str) -> None:
-        body = "".join(
-            f"<{mark}>{escape_html(text)}</{mark}>" if strong else escape_html(text) for text, strong in segments
-        )
-        out.append(f'<span class="hljs-{kind}">{body}</span>')
-        out.append("")
-
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if not ((line.startswith("-") and not line.startswith("--- ")) or (line.startswith("+") and not line.startswith("+++ "))):
-            index += 1
+    for line in chunk_text.split("\n"):
+        if (
+            line.startswith("diff --git ")
+            or line.startswith("index ")
+            or line.startswith("--- ")
+            or line.startswith("+++ ")
+            or line.startswith("@@")
+        ):
             continue
-        removed = []
-        while index < len(lines) and lines[index].startswith("-") and not lines[index].startswith("--- "):
-            removed.append(lines[index][1:])
-            index += 1
-        added = []
-        while index < len(lines) and lines[index].startswith("+") and not lines[index].startswith("+++ "):
-            added.append(lines[index][1:])
-            index += 1
-        pairs = min(len(removed), len(added))
-        for pair in range(pairs):
-            if has_own_marks(removed[pair]) or has_own_marks(added[pair]):
-                ambiguous = True
-            del_segments, add_segments = inline_tokens(removed[pair], added[pair])
-            wrap("deletion", del_segments, "del")
-            wrap("addition", add_segments, "u")
-        for text in removed[pairs:]:
-            if has_own_marks(text):
-                ambiguous = True
-            wrap("deletion", [(text, False)], "del")
-        for text in added[pairs:]:
-            if has_own_marks(text):
-                ambiguous = True
-            wrap("addition", [(text, False)], "u")
-
+        if line.startswith("-"):
+            continue
+        if line.startswith("+") or line.startswith(" "):
+            out.append(line[1:])
+            continue
+        out.append(line)
     if not out:
         return ""
-    header = [
-        '**改动**：<span class="hljs-deletion">红底=删除行</span>（被删的片段加<del>中划线</del>）、'
-        '<span class="hljs-addition">绿底=新增行</span>（新增的片段加<u>下划线</u>）。未变动的行不在这里显示。',
-    ]
-    if ambiguous:
-        header += [
-            "",
-            "> ⚠️ 这一轮的改动内容里本来就有删除线 / 下划线标记（`~~`、`<u>`、`<ins>` 之类），"
-            "下面的颜色与划线是本次改动的标记，可能和原文样式混在一起——原文里的标记这里一律按字面显示。",
-        ]
-    body = "\n".join(out).rstrip("\n")
-    return "\n".join(header) + "\n\n" + body + "\n"
-
-
-def open_patch_in_cmux(chunk: tuple[str, str]) -> int:
-    """把该文件的 patch 交给 cmux 的 diff 面板（它自带行级红绿与可选的词级高亮）。"""
-    cli = find_cmux_cli()
-    if not cli:
-        die("没找到 cmux（/Applications 下没有 cmux*.app），无法打开 diff 面板。", 1)
-    target = Path(tempfile.gettempdir()) / f"turn-diff-patch-{int(time.time() * 1000)}.patch"
-    body = chunk[1] if chunk[1].endswith("\n") else chunk[1] + "\n"
-    target.write_text(body, encoding="utf-8")
-    result = subprocess.run(
-        [str(cli), "diff", str(target), "--title", chunk[0], "--focus", "true"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip().splitlines()
-        die(f"cmux diff 打开失败：{detail[0] if detail else '未知错误'}", 1)
-    surface = ""
-    for token in result.stdout.split():
-        if token.startswith("surface="):
-            surface = token
-    print(f"已在 cmux 的 diff 面板打开：{chunk[0]}（{surface or '面板已打开'}，已切到该面板）")
-    return 0
-
-
-def cmux_call_env() -> dict:
-    """调 cmux 时去掉调用者上下文（失效的 surface 会让 CLI 报 Source surface not found）。"""
-    return {k: v for k, v in os.environ.items() if k not in ("CMUX_WORKSPACE_ID", "CMUX_SURFACE_ID", "CMUX_PANEL_ID")}
-
-
-def open_rendered(chunk: tuple[str, str]) -> int:
-    cli = find_cmux_cli()
-    if not cli:
-        die("没找到 cmux（/Applications 下没有 cmux*.app），无法渲染。", 1)
-    fragment = build_render_document(chunk[1])
-    if not fragment.strip():
-        die("这个文件的改动没有可显示的内容。", 1)
-    target = Path(tempfile.gettempdir()) / f"turn-diff-view-{int(time.time() * 1000)}.md"
-    target.write_text(fragment + "\n", encoding="utf-8")
-    # 用 cmux open（而不是 cmux markdown open）：它把 .md 作为标签页塞进当前 pane，
-    # markdown open 则必定新开 split（用户明确不要 split）
-    env = cmux_call_env()
-    result = subprocess.run(
-        [str(cli), "open", str(target), "--focus", "true"],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
-    if result.returncode != 0:
-        # 退回老路径（会新开 split，但至少能看）
-        result = subprocess.run(
-            [str(cli), "markdown", "open", str(target), "--focus", "true"],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-    if result.returncode != 0:
-        raw = (result.stderr or result.stdout).strip()
-        detail = raw.splitlines()[0] if raw else "未知错误"
-        die(f"cmux 渲染失败：{detail}（已试过 cmux open 与 cmux markdown open）", 1)
-    surface = ""
-    for token in result.stdout.split():
-        if token.startswith("surface="):
-            surface = token
-    print(f"已交给 cmux 渲染改动片段：{chunk[0]}（{surface or '面板已打开'}，已切到该面板）")
-    print(f"临时文件：{target}")
-    return 0
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip() + "\n"
 
 
 # ===== 彩色 patch =====
@@ -627,7 +477,14 @@ def main(argv: list[str]) -> int:
         verb = "view" if "view" in verbs else "render"
         if len(chunks) != 1:
             die(f"{verb} 一次只看一个文件：用 turn-diff {verb} <编号> 指定（先 turn-diff list 看编号）。", 1)
-        return open_patch_in_cmux(chunks[0]) if verb == "view" else open_rendered(chunks[0])
+        if verb == "render":
+            fragment = build_rendered_text(chunks[0][1])
+            if not fragment.strip():
+                die("这个文件的改动没有可显示的内容。", 1)
+            print(fragment, end="")
+            return 0
+        print("\n".join(render_patch(chunks[0][1], colored)))
+        return 0
 
     if file_filter:
         chunks = split_patch_by_file(patch)

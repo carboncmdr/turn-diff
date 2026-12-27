@@ -41,9 +41,9 @@ echo "  /turn-diff                 把上一轮 AI 改了什么贴进会话（�
 echo "  /turn-diff file            带上 unified diff 正文（绿底新增 / 红底删除；多文件时让你挑）"
 echo "  /turn-diff file 2          只看列表里的第 2 个文件"
 echo "  /turn-diff list            只列文件与编号"
-echo "  /turn-diff view 2          在 cmux 的 diff 面板打开该文件（可开词级高亮）"
-echo "  /turn-diff render 2        把该文件的改后片段交给 cmux 的 markdown 面板渲染（公式排版）"
+echo "  /turn-diff view 2          把该文件的 diff 以彩色文本贴进会话"
+echo "  /turn-diff render 2        贴该文件「改后」一侧的纯文本片段"
 echo "  /turn-diff 2               更早一轮"
 echo "  /turn-diff on|off          切换每轮结束是否自动贴"
 echo
-echo "命令行（不经过 pi，随时可敲）： turn-diff [list] [file [N|模式]] [N] [--repo <路径>] [--all] [--json] [--color auto|always|never]"
+echo "命令行（不经过 pi，随时可敲）： turn-diff [list] [file [N|模式]] [view N | render N] [N] [--repo <路径>] [--all] [--json] [--color auto|always|never]"

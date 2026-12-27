@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 变更（去掉 cmux 面板：`view` / `render` 改为贴文本，2026-12-27）
+
+- **为什么**：用户 2026-12-27 决定弃用 Orca、工作流与 cmux 完全解耦——pi 扩展一律不开 cmux 面板，cmux 专属的视觉 / 布局能力只做成 cmux 自己的 CLI 子命令，不允许出现「没有 cmux 就报错停摆」的功能。
+- **改了什么**：
+  - `turn-diff.ts`：删掉全部面板相关代码（`cmuxCallEnv` / `findCmuxCli` / `escapeHtml` / `hasOwnMarks` / `buildRenderDocument` / `openPatchInCmux` / `openRenderedInCmux`）；`view <n>` 改为把该文件的 patch 以彩色文本（`renderPatch` 同一套着色）贴进会话；`render <n>` 新增 `buildRenderedText()`，把「改后」一侧纯文本片段（上下文 + 新增行，去掉 diff 头与删除行）贴进会话；命令描述同步去掉 cmux 面板措辞。
+  - `scripts/turn-diff`：删掉 `CMUX_META` / `find_cmux_cli` / `escape_html` / `has_own_marks` / `build_render_document` / `open_patch_in_cmux` / `cmux_call_env` / `open_rendered` 与未再使用的 `tempfile` / `time` 导入；`view <n>` 直接打印彩色 patch（`render_patch`），`render <n>` 打印改后侧纯文本（`build_rendered_text`）；文件头用法说明同步。
+  - `README.md` / `README_cn.md`：`view` / `render` 的用法与新建的「view and render」/「view 与 render」一节改为贴文本语义，删掉「cmux 面板（可选，需要 cmux）」整节与「需要 cmux」边界说明。
+  - `install.sh` 与 `.pi/APPEND_SYSTEM.md`：打印的用法帮助、项目硬约束与验证要求同步为「只贴文本、不调外部程序」。
+- **验证**：`node --experimental-strip-types --check turn-diff.ts` 通过；`npm test` 7 条用例全过；造一份假状态跑命令行——`view 1 --color never` 打印带头部与红绿标记的 patch，`render 1` 只输出「改后」三行纯文本，`list` 正常。
+- **回归检查**：扩展项目版相对全局版只保留既有差异（`pi-tui` 导入 + 10 个函数 `export`），本项目的测试导出未丢；版本号未动（功能分支不 bump）。
+
 ### 变更（AGENTS.md 角色口径改为四级 agentLeader / projLeader / agentWorker / projWorker，2026-12-18）
 
 - **为什么改**：用户 2026-12-18 重定义全团队会话角色——`subLeader` 更名 `projLeader`，`Worker` 按所属项目拆成 `agentWorker` / `projWorker`，子项目会话改用 `<项目名>-projLeader` / `<项目名>-projWorker` 命名、不用负责人名字；本仓 2026-11-25 的三级口径已过期。
